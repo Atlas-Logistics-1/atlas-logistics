@@ -52,6 +52,7 @@ async function searchCarriers(){
   if(/^\d+$/.test(q)){const sq=String.fromCharCode(39);where='dot_number='+Number(q)+' OR docket1='+sq+q+sq+' OR docket2='+sq+q+sq+' OR docket3='+sq+q+sq;}
   else if(/^MC\s*\d+$/.test(q)){const n=q.replace(/\D/g,'');where="(docket1prefix='MC' AND docket1='"+n+"') OR (docket2prefix='MC' AND docket2='"+n+"') OR (docket3prefix='MC' AND docket3='"+n+"')";}
   else{where="upper(legal_name) like '%"+q+"%' OR upper(dba_name) like '%"+q+"%'";}
+  where="carship like '%C%' AND ("+where+")";
   const params=new URLSearchParams({'$select':'dot_number,legal_name,dba_name,phy_city,phy_state,phy_zip,status_code,power_units,total_drivers,docket1prefix,docket1,docket1_status_code,docket2prefix,docket2,docket3prefix,docket3,phone','$where':where,'$limit':'30','$order':'legal_name'});
   try{
     const response=await fetch('https://data.transportation.gov/resource/az4n-8mr2.json?'+params.toString(),{headers:{Accept:'application/json'}});
