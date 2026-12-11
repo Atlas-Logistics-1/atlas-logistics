@@ -381,8 +381,8 @@ function nationalHazardsPage(){
 function filterUSStates(){const q=($('usStateFilter')?.value||'').toLowerCase();document.querySelectorAll('.us-state-card').forEach(el=>el.classList.toggle('hidden',!el.dataset.search.includes(q)))}
 function renderUSStateCards(){
  const el=$('usStateGrid');if(!el)return;
- el.innerHTML=US_STATES_WEATHER.map((st,i)=>{const w=usHazardStateData[i],v=w?weatherVisual(w.weather_code):null,traffic='https://www.google.com/maps/@'+st[3]+','+st[4]+',7z/data=!5m1!1e1';return `<article class="us-state-card" data-search="${(st[1]+' '+st[2]+' '+st[0]).toLowerCase()}"><header><div><strong>${st[1]} (${st[0]})</strong><small>${st[2]}</small></div><span>${v?.icon||'🌡️'}</span></header><div class="us-state-temp">${w?Math.round(w.temperature_2m)+'°F':'—'}</div><div class="us-state-desc">${v?v.label:(lang==='ru'?'Нет данных':'No data')}</div><div class="us-state-meta"><span>💨 ${w?Math.round(w.wind_speed_10m)+' mph':'—'}</span><span>💧 ${w?w.relative_humidity_2m+'%':'—'}</span></div><a href="${traffic}" target="_blank" rel="noopener">🚦 Traffic map ↗</a></article>`}).join('');
- $('usWeatherCount').textContent=usHazardStateData.length+'/50';filterUSStates();
+ el.innerHTML=US_STATES_WEATHER.map((st,i)=>{const item=usHazardStateData[i],w=item?.current||item,v=w?weatherVisual(w.weather_code):null,traffic='https://www.google.com/maps/@'+st[3]+','+st[4]+',7z/data=!5m1!1e1';return `<article class="us-state-card" data-search="${(st[1]+' '+st[2]+' '+st[0]).toLowerCase()}"><header><div><strong>${st[1]} (${st[0]})</strong><small>${st[2]}</small></div><span>${v?.icon||'🌡️'}</span></header><div class="us-state-temp">${w&&Number.isFinite(Number(w.temperature_2m))?Math.round(w.temperature_2m)+'°F':'—'}</div><div class="us-state-desc">${v?v.label:(lang==='ru'?'Нет данных':'No data')}</div><div class="us-state-meta"><span>💨 ${w&&Number.isFinite(Number(w.wind_speed_10m))?Math.round(w.wind_speed_10m)+' mph':'—'}</span><span>💧 ${w&&Number.isFinite(Number(w.relative_humidity_2m))?Math.round(w.relative_humidity_2m)+'%':'—'}</span></div><a href="${traffic}" target="_blank" rel="noopener">🚦 Traffic map ↗</a></article>`}).join('');
+ $('usWeatherCount').textContent=usHazardStateData.filter(x=>x?.current?.temperature_2m!==undefined||x?.temperature_2m!==undefined).length+'/50';filterUSStates();
 }
 async function loadNationalHazards(){
  if(usHazardLoading)return;usHazardLoading=true;
@@ -393,7 +393,7 @@ async function loadNationalHazards(){
  const lats=US_STATES_WEATHER.map(x=>x[3]).join(','),lons=US_STATES_WEATHER.map(x=>x[4]).join(',');
  const jobs=await Promise.allSettled([
   fetch('https://api.open-meteo.com/v1/forecast?latitude='+lats+'&longitude='+lons+'&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto').then(r=>{if(!r.ok)throw Error('Open-Meteo unavailable');return r.json()}),
-  fetch('https://api.weather.gov/alerts/active?status=actual&limit=500',{headers:{'Accept':'application/geo+json'}}).then(r=>{if(!r.ok)throw Error('NWS unavailable');return r.json()}),
+  fetch('https://api.weather.gov/alerts/active?status=actual',{headers:{'Accept':'application/geo+json, application/json'}}).then(async r=>{if(!r.ok)throw Error('NWS HTTP '+r.status);return r.json()}).catch(()=>fetch('https://api.weather.gov/alerts/active',{headers:{'Accept':'application/geo+json'}}).then(async r=>{if(!r.ok)throw Error('NWS HTTP '+r.status);return r.json()})),
   fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson').then(r=>{if(!r.ok)throw Error('USGS unavailable');return r.json()})
  ]);
  if(jobs[0].status==='fulfilled'){const raw=jobs[0].value;usHazardStateData=Array.isArray(raw)?raw:(raw? [raw]:[]);renderUSStateCards()}else if(grid)grid.innerHTML='<div class="weather-error">Weather service unavailable. '+esc(jobs[0].reason?.message||'')+'</div>';
